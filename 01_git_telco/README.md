@@ -21,3 +21,16 @@ Si `py` no existe, sustituirlo por `python`. La ejecución mediante `.venv\Scrip
 Seguir `GUIA_GIT.md`. Este ZIP no contiene `.git`, para que cada alumno inicialice su propio repositorio.
 
 Este proyecto utiliza Regresión Logística, Random Forest y SVM.
+
+Evaluacion de modelos
+
+En proyectos de clasificación usar Accuracy, F1 y ROC-AUC en conjunto da una visión completa y equilibrada del modelo, evitando que una sola métrica engañe.
+
+   ¿Qué mide cada una y por qué nos sirven?
+   
+   Accuracy (Exactitud): Indica el porcentaje total de predicciones correctas sobre todas las muestras. Es intuitiva y útil como referencia general cuando las clases están balanceadas, pero puede ser engañosa si una clase aparece mucho más que la otra (por ejemplo, si el 90 % de los datos son de una clase, predecir siempre esa clase da 90 % de accuracy sin aprender realmente).
+
+   F1-Score: Combina Precision (de lo que el modelo predijo como positivo, cuánto realmente lo es) y Recall (de todos los positivos reales, cuántos logró detectar el modelo) mediante su media armónica. Es clave cuando las clases están desbalanceadas o cuando equivocarse en falsos positivos y falsos negativos tiene un costo importante.
+   
+   ROC-AUC: Evalúa la capacidad del modelo para ordenar y distinguir entre clases a lo largo de distintos umbrales de decisión, resumida en un valor entre 0.5 (azar) y 1.0 (separación perfecta). 
+   Es muy útil para comparar modelos (por ejemplo, Regresión Logística vs. Random Forest vs. SVM) sin depender de un único punto de corte fijo en la probabilidad.
