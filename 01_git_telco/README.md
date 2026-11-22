@@ -34,3 +34,12 @@ En proyectos de clasificación usar Accuracy, F1 y ROC-AUC en conjunto da una vi
    
    ROC-AUC: Evalúa la capacidad del modelo para ordenar y distinguir entre clases a lo largo de distintos umbrales de decisión, resumida en un valor entre 0.5 (azar) y 1.0 (separación perfecta). 
    Es muy útil para comparar modelos (por ejemplo, Regresión Logística vs. Random Forest vs. SVM) sin depender de un único punto de corte fijo en la probabilidad.
+Modelo SVM
+
+SVM (Máquinas de Vectores de Soporte) es un algoritmo de aprendizaje supervisado usado principalmente para clasificación que busca trazar la frontera óptima entre clases maximizando la distancia (margen) hacia los puntos más cercanos de cada grupo, llamados vectores de soporte.
+
+    Funcionamiento: Utiliza el parámetro C para equilibrar errores frente a amplitud del margen, y el truco del kernel (como linear o rbf) para separar datos que no son linealmente divisibles proyectándolos a dimensiones superiores.
+
+    Ventajas: Funciona muy bien en espacios con muchas variables y generaliza con eficacia gracias a su margen máximo.
+
+    Desventajas y cuidados: Es lento con datasets muy grandes y requiere escalar/normalizar las variables antes de entrenar (idealmente dentro de un Pipeline de scikit-learn).
