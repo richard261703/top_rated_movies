@@ -43,3 +43,13 @@ SVM (Máquinas de Vectores de Soporte) es un algoritmo de aprendizaje supervisad
     Ventajas: Funciona muy bien en espacios con muchas variables y generaliza con eficacia gracias a su margen máximo.
 
     Desventajas y cuidados: Es lento con datasets muy grandes y requiere escalar/normalizar las variables antes de entrenar (idealmente dentro de un Pipeline de scikit-learn).
+
+    Explicacion:
+    Accuracy (Exactitud): Mide el porcentaje de predicciones correctas respecto al total.
+
+- Precision (Precisión): Mide cuántas predicciones positivas fueron realmente correctas. Busca reducir falsos positivos (FP).
+
+- Recall (Sensibilidad): Mide cuántos casos positivos reales logró identificar el modelo. Busca reducir falsos negativos (FN).
+
+- F1-score: Es la media armónica entre Precision y Recall; mide el equilibrio entre ambas.
+
