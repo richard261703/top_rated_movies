@@ -47,7 +47,7 @@ def make_pipeline(classifier):
 def main():
     mlflow.set_tracking_uri(TRACKING_URI)
     mlflow.set_experiment(EXPERIMENT_NAME)
-
+   
     X_train, X_test, y_train, y_test = get_train_test_data()
     models = {
         "Logistic_Regression": (
@@ -84,6 +84,7 @@ def main():
                 "recall": recall_score(y_test, predictions, zero_division=0),
             }
 
+            
             mlflow.log_param("modelo", run_name)
             mlflow.log_param("target", "vote_average >= 7.0")
             mlflow.log_param("test_size", 0.2)
@@ -98,6 +99,7 @@ def main():
                 artifact_path="model",
                 signature=signature,
                 input_example=input_example,
+                serialization_format="cloudpickle",
             )
 
             report = classification_report(
@@ -121,3 +123,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+    
