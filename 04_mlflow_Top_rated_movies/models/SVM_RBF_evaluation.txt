@@ -1,0 +1,21 @@
+Classification report
+              precision    recall  f1-score   support
+
+     No alta       0.81      0.79      0.80      1239
+        Alta       0.68      0.70      0.69       761
+
+    accuracy                           0.76      2000
+   macro avg       0.74      0.75      0.75      2000
+weighted avg       0.76      0.76      0.76      2000
+
+Confusion matrix
+[
+  [
+    982,
+    257
+  ],
+  [
+    226,
+    535
+  ]
+]
