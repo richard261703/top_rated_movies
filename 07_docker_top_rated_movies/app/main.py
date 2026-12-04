@@ -12,7 +12,7 @@ MODEL_PATH = BASE_DIR / "models" / "champion.joblib"
 TEMPLATES_DIR = BASE_DIR / "templates"
 
 app = FastAPI(
-    title="Top Rated Movies Dockerized API",
+    title="Top Rated Movies API-V2",
     description="API contenerizada con Docker y FastAPI para predecir si una película alcanza calificación Top Rated (vote_average >= 7.0).",
     version="1.0.0",
 )
