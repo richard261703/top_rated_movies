@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Predictor Top Rated Movies</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .card {
+            background-color: #1e293b;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+            width: 100%;
+            max-width: 440px;
+        }
+        h1 {
+            margin-top: 0;
+            font-size: 1.5rem;
+            color: #38bdf8;
+            text-align: center;
+        }
+        p.subtitle {
+            text-align: center;
+            color: #94a3b8;
+            font-size: 0.9rem;
+            margin-bottom: 1.5rem;
+        }
+        label {
+            display: block;
+            margin-bottom: 0.35rem;
+            font-size: 0.9rem;
+            color: #cbd5e1;
+        }
+        input, select {
+            width: 100%;
+            padding: 0.6rem;
+            margin-bottom: 1rem;
+            border-radius: 6px;
+            border: 1px solid #334155;
+            background-color: #0f172a;
+            color: #f8fafc;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 0.75rem;
+            background-color: #0284c7;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #0369a1;
+        }
+        #result {
+            margin-top: 1.25rem;
+            padding: 1rem;
+            border-radius: 8px;
+            display: none;
+            text-align: center;
+        }
+        .top-rated {
+            background-color: rgba(16, 185, 129, 0.15);
+            border: 1px solid #10b981;
+            color: #6ee7b7;
+        }
+        .standard {
+            background-color: rgba(245, 158, 11, 0.15);
+            border: 1px solid #f59e0b;
+            color: #fcd34d;
+        }
+        .docs-link {
+            display: block;
+            text-align: center;
+            margin-top: 1rem;
+            color: #38bdf8;
+            text-decoration: none;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Top Rated Movies</h1>
+        <p class="subtitle">Clasificación con FastAPI + Scikit-Learn</p>
+        <form id="predictForm">
+            <label for="popularity">Popularidad (TMDB):</label>
+            <input type="number" id="popularity" step="0.01" min="0" value="45.6" required>
+
+            <label for="vote_count">Cantidad de votos (vote_count):</label>
+            <input type="number" id="vote_count" min="0" value="5200" required>
+
+            <label for="release_year">Año de estreno:</label>
+            <input type="number" id="release_year" min="1900" max="2030" value="2014" required>
+
+            <label for="release_month">Mes de estreno (1-12):</label>
+            <input type="number" id="release_month" min="1" max="12" value="11" required>
+
+            <label for="original_language">Idioma original:</label>
+            <select id="original_language">
+                <option value="en">Inglés (en)</option>
+                <option value="ja">Japonés (ja)</option>
+                <option value="ko">Coreano (ko)</option>
+                <option value="fr">Francés (fr)</option>
+                <option value="es">Español (es)</option>
+                <option value="it">Italiano (it)</option>
+                <option value="de">Alemán (de)</option>
+            </select>
+
+            <button type="submit">Predecir Calificación</button>
+        </form>
+
+        <div id="result"></div>
+        <a class="docs-link" href="/docs" target="_blank">Abrir documentación interactiva (/docs)</a>
+    </div>
+
+    <script>
+        document.getElementById("predictForm").addEventListener("submit", async function(e) {
+            e.preventDefault();
+            const payload = {
+                popularity: parseFloat(document.getElementById("popularity").value),
+                vote_count: parseInt(document.getElementById("vote_count").value),
+                release_year: parseInt(document.getElementById("release_year").value),
+                release_month: parseInt(document.getElementById("release_month").value),
+                original_language: document.getElementById("original_language").value
+            };
+
+            const response = await fetch("/predict", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await response.json();
+            const resultDiv = document.getElementById("result");
+            resultDiv.style.display = "block";
+
+            if (response.ok) {
+                resultDiv.className = data.prediction === 1 ? "top-rated" : "standard";
+                resultDiv.innerHTML = `<strong>${data.label}</strong><br>Probabilidad Top Rated: ${(data.probability_top_rated * 100).toFixed(2)}%`;
+            } else {
+                resultDiv.className = "standard";
+                resultDiv.innerHTML = `Error: ${data.detail}`;
+            }
+        });
+    </script>
+</body>
+</html>
