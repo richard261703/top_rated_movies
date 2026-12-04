@@ -1,134 +1,125 @@
-# Práctica 4 — Seguimiento de experimentos con MLflow
+# Práctica MLflow — Top Rated Movies
 
-## Objetivo
-Comparar varios modelos de clasificación para predecir abandono de clientes (*churn*) y utilizar **MLflow Tracking** para registrar parámetros, métricas, artefactos y modelos. Al final, se selecciona un modelo Champion según ROC-AUC.
+Proyecto adaptado al dataset `top_rated_movies.csv` (10,000 películas).
 
-> **Nota didáctica:** `data/telco_churn.csv` es un conjunto sintético con estructura inspirada en Telco Customer Churn. Se incluye para que la práctica funcione sin descargar archivos de Kaggle ni depender de Internet. No representa clientes reales.
+## Adaptación del problema
+
+El archivo original **no contiene la variable `Churn`** ni describe clientes Telco.
+Por eso esta práctica convierte el problema en una clasificación binaria:
+
+- `alta_calificacion = 1` si `vote_average >= 7.0`
+- `alta_calificacion = 0` si `vote_average < 7.0`
+
+`vote_average` se utiliza únicamente para construir la etiqueta y **se elimina de las variables predictoras** para evitar fuga de información.
+
+Variables utilizadas:
+- Numéricas: `popularity`, `vote_count`, `release_year`
+- Categóricas: `original_language`, `primary_genre`
+
+`primary_genre` se obtiene del primer identificador de `genre_ids`. Se excluyen títulos y sinopsis porque esta práctica se centra en el seguimiento de tres clasificadores tabulares.
 
 ## Estructura
 
 ```text
-04_mlflow_telco/
-├── data/telco_churn.csv
-├── models/                  # se crea el modelo Champion
-├── reports/                 # comparación y reportes
+04_mlflow_movies/
+├── data/top_rated_movies.csv
 ├── src/
+│   ├── preprocess.py
 │   ├── train.py
-│   └── predict.py
+│   ├── evaluate.py
+│   ├── register_champion.py
+│   └── load_champion.py
+├── models/
 ├── requirements.txt
 └── README.md
 ```
 
-## Requisitos
-- Windows 10/11
-- Python 3.10 o 3.11 recomendado
-- Visual Studio Code
-- Extensión Python de Microsoft para VS Code
+## 1. Preparar el entorno (PowerShell)
 
-## 1. Abrir el proyecto
-1. Descomprime `04_mlflow_telco.zip`.
-2. Abre Visual Studio Code.
-3. Selecciona **File > Open Folder** y abre la carpeta `04_mlflow_telco`.
-4. Abre una terminal desde **Terminal > New Terminal**.
-
-## 2. Crear el entorno virtual (Windows CMD)
-
-```bat
-python -m venv .venv
-.venv\Scripts\activate.bat
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-Si usas PowerShell, activa con:
+Abre esta carpeta en VS Code y ejecuta:
 
 ```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+Si PowerShell bloquea la activación, ejecuta en esa terminal:
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ```
 
-En VS Code, selecciona el intérprete de Python ubicado en `.venv`.
-
-## 3. Ejecutar los experimentos
-
-Desde la carpeta raíz del proyecto:
-
-```bat
-python src\train.py
+Comprueba:
+```powershell
+mlflow --version
 ```
 
-El script:
-1. Carga el CSV y separa entrenamiento/prueba de forma estratificada.
-2. Construye pipelines de preprocesamiento.
-3. Entrena Regresión Logística, Random Forest y SVM.
-4. Registra parámetros, métricas, reportes y modelos en MLflow.
-5. Compara los resultados por ROC-AUC.
-6. Carga el mejor modelo desde MLflow y lo guarda como `models/champion.joblib`.
+## 2. Iniciar el servidor MLflow
 
-La primera ejecución puede tardar un poco, especialmente por SVM.
+Desde la carpeta raíz del proyecto, con el entorno activo, ejecuta:
 
-## 4. Explorar MLflow UI
-
-En una segunda terminal, activa el entorno virtual y ejecuta:
-
-```bat
-.venv\Scripts\activate.bat
-mlflow ui --backend-store-uri ./mlruns --host 127.0.0.1 --port 5000
+```powershell
+mlflow server --backend-store-uri sqlite:///mlflow.db --default-artifact-root ./mlartifacts --host 127.0.0.1 --port 5000
 ```
 
-Abre en el navegador:
+Deja esa terminal abierta. Abre otra terminal de VS Code, activa `.venv` también en ella y continúa.
 
-http://127.0.0.1:5000
+Interfaz: http://127.0.0.1:5000
 
-En el experimento `telco-churn`, revisa:
-- **Parameters:** configuración de cada algoritmo.
-- **Metrics:** accuracy, precision, recall, F1 y ROC-AUC.
-- **Artifacts:** reportes de clasificación y modelo serializado.
-- **Runs:** comparación de ejecuciones.
+## 3. Entrenar y registrar los tres modelos
 
-Para detener la interfaz, vuelve a la terminal y presiona `Ctrl + C`.
+En la segunda terminal:
 
-## 5. Probar el modelo Champion
-
-Después de ejecutar el entrenamiento:
-
-```bat
-python src\predict.py
+```powershell
+python -m src.train
 ```
 
-El programa carga `models/champion.joblib` y predice para un cliente de ejemplo.
+Se crea el experimento `TopRatedMovies_Classification` y tres runs:
+- `Logistic_Regression`
+- `Random_Forest`
+- `SVM_RBF`
 
-## Actividades para el estudiante
+Cada run registra hiperparámetros, Accuracy, F1, ROC-AUC, Precision y Recall, además del pipeline entrenado y archivos de evaluación.
 
-1. Ejecuta el entrenamiento y registra una captura de la vista de comparación de MLflow.
-2. Cambia `C` de Regresión Logística de `1.0` a `0.1`. Vuelve a entrenar y compara ROC-AUC y F1.
-3. Cambia `n_estimators` de Random Forest de `250` a `100` y luego a `400`. Compara resultados.
-4. Cambia el parámetro `C` del SVM de `1.0` a `2.0`. Observa si mejora el desempeño.
-5. Identifica qué modelo quedó como Champion y justifica la selección usando ROC-AUC.
-6. Ejecuta `src/predict.py` y explica qué significa la probabilidad estimada.
+## 4. Evaluar los resultados
 
-**Importante:** cada ejecución crea nuevos *runs* en el mismo experimento. No borres `mlruns` entre ejecuciones si deseas conservar el historial.
+```powershell
+python -m src.evaluate
+```
 
-## Entregables
-- Captura de MLflow UI mostrando las ejecuciones.
-- Archivo `reports/comparison.csv`.
-- Archivo `models/champion_metadata.json`.
-- Respuestas breves a las seis actividades.
+Muestra los resultados de los runs de este experimento ordenados por ROC-AUC. También imprime el `run_id` del candidato ganador.
 
-## Conceptos clave
-- **Experiment:** agrupación lógica de ejecuciones.
-- **Run:** una ejecución de entrenamiento.
-- **Parameters:** configuración utilizada por el modelo.
-- **Metrics:** resultados cuantitativos.
-- **Artifacts:** archivos asociados a una ejecución.
-- **Tracking URI:** ubicación donde MLflow guarda el historial.
-- **Champion:** modelo seleccionado como el mejor según el criterio definido.
+En la interfaz de MLflow, selecciona los tres runs y usa Compare para comparar sus métricas.
 
-## Solución de problemas
+## 5. Registrar el Champion
 
-**`python` no se reconoce:** instala Python y habilita la opción *Add Python to PATH*.
+```powershell
+python -m src.register_champion
+```
 
-**No se encuentra `mlflow`:** confirma que `.venv` esté activo y ejecuta `pip install -r requirements.txt`.
+El script identifica el run con mayor ROC-AUC, registra su modelo como `TopRatedMoviesClassifier` y asigna el alias `champion` a la versión registrada. Imprime el run_id y la versión seleccionada.
 
-**El puerto 5000 está ocupado:** inicia la interfaz con `--port 5001` y abre `http://127.0.0.1:5001`.
+## 6. Recuperar el Champion
 
-**No aparece el experimento:** verifica que ejecutaste `python src\train.py` desde la carpeta raíz del proyecto y que existe `mlruns`.
+```powershell
+python -m src.load_champion
+```
+
+Carga `models:/TopRatedMoviesClassifier@champion` y realiza una predicción de ejemplo con las columnas de entrada correctas.
+
+## Evidencias para el PDF
+
+1. Interfaz web de MLflow abierta.
+2. Experimento `TopRatedMovies_Classification`.
+3. Los tres runs registrados.
+4. Parámetros y métricas de cada run.
+5. Comparación de los tres modelos.
+6. Modelo `TopRatedMoviesClassifier` en Models.
+7. Alias `champion` asignado.
+8. Ejecución correcta de `python -m src.load_champion`.
+
+## Nota sobre los resultados
+
+Las métricas no se fijan en el proyecto: se calculan al ejecutar el entrenamiento y dependen de las versiones y del entorno. El mejor modelo se selecciona automáticamente por ROC-AUC en el conjunto de prueba. En un proyecto real convendría evaluar también calibración, validación cruzada y costos de falsos positivos/falsos negativos.
