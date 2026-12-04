@@ -1,127 +1,123 @@
-from pathlib import Path
 import json
-import warnings
+from pathlib import Path
 
-import joblib
 import mlflow
 import mlflow.sklearn
-import numpy as np
 import pandas as pd
+from mlflow.models import infer_signature
 from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import (
+    accuracy_score, f1_score, roc_auc_score, precision_score,
+    recall_score, classification_report, confusion_matrix
+)
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.svm import SVC
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score, classification_report
-from sklearn.model_selection import train_test_split
 
-ROOT = Path(__file__).resolve().parents[1]
-DATA_PATH = ROOT / "data" / "telco_churn.csv"
-MODEL_DIR = ROOT / "models"
-REPORT_DIR = ROOT / "reports"
-TRACKING_DIR = ROOT / "mlruns"
+from src.preprocess import (
+    ROOT, NUMERIC_FEATURES, CATEGORICAL_FEATURES, get_train_test_data
+)
 
-def build_pipeline(model, numeric_features, categorical_features, scale_numeric=False):
-    numeric_steps = [("imputer", SimpleImputer(strategy="median"))]
-    if scale_numeric:
-        numeric_steps.append(("scaler", StandardScaler()))
-    numeric_pipe = Pipeline(numeric_steps)
-    categorical_pipe = Pipeline([
+TRACKING_URI = "http://127.0.0.1:5000"
+EXPERIMENT_NAME = "TopRatedMovies_Classification"
+
+
+def make_pipeline(classifier):
+    numeric = Pipeline([
+        ("imputer", SimpleImputer(strategy="median")),
+        ("scaler", StandardScaler()),
+    ])
+    categorical = Pipeline([
         ("imputer", SimpleImputer(strategy="most_frequent")),
-        ("onehot", OneHotEncoder(handle_unknown="ignore"))
+        ("onehot", OneHotEncoder(handle_unknown="ignore")),
     ])
-    preprocess = ColumnTransformer([
-        ("num", numeric_pipe, numeric_features),
-        ("cat", categorical_pipe, categorical_features)
+    preprocessing = ColumnTransformer([
+        ("numeric", numeric, NUMERIC_FEATURES),
+        ("categorical", categorical, CATEGORICAL_FEATURES),
     ])
-    return Pipeline([("preprocess", preprocess), ("model", model)])
+    return Pipeline([
+        ("preprocessor", preprocessing),
+        ("model", classifier),
+    ])
+
 
 def main():
-    warnings.filterwarnings("ignore", category=UserWarning)
-    MODEL_DIR.mkdir(exist_ok=True)
-    REPORT_DIR.mkdir(exist_ok=True)
-    TRACKING_DIR.mkdir(exist_ok=True)
+    mlflow.set_tracking_uri(TRACKING_URI)
+    mlflow.set_experiment(EXPERIMENT_NAME)
 
-    mlflow.set_tracking_uri(TRACKING_DIR.resolve().as_uri())
-    mlflow.set_experiment("telco-churn")
+    X_train, X_test, y_train, y_test = get_train_test_data()
+    models = {
+        "Logistic_Regression": (
+            LogisticRegression(C=1.0, max_iter=1000, class_weight="balanced"),
+            {"C": 1.0, "max_iter": 1000, "class_weight": "balanced"},
+        ),
+        "Random_Forest": (
+            RandomForestClassifier(
+                n_estimators=300, max_depth=None, random_state=42,
+                class_weight="balanced", n_jobs=-1
+            ),
+            {"n_estimators": 300, "max_depth": "None", "class_weight": "balanced"},
+        ),
+        "SVM_RBF": (
+            SVC(C=1.0, gamma="scale", kernel="rbf", probability=True,
+                class_weight="balanced", random_state=42),
+            {"C": 1.0, "gamma": "scale", "kernel": "rbf",
+             "probability": True, "class_weight": "balanced"},
+        ),
+    }
 
-    df = pd.read_csv(DATA_PATH)
-    target = "Churn"
-    X = df.drop(columns=[target])
-    y = df[target].astype(int)
-
-    numeric = X.select_dtypes(include=["number"]).columns.tolist()
-    categorical = X.select_dtypes(exclude=["number"]).columns.tolist()
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.25, random_state=42, stratify=y
-    )
-
-    candidates = [
-        ("LogisticRegression", LogisticRegression(C=1.0, max_iter=1000), True,
-         {"C": 1.0, "max_iter": 1000}),
-        ("RandomForest", RandomForestClassifier(n_estimators=250, max_depth=8, random_state=42,
-                                                 class_weight="balanced"), False,
-         {"n_estimators": 250, "max_depth": 8, "class_weight": "balanced"}),
-        ("SVM", SVC(C=1.0, kernel="rbf", probability=True, class_weight="balanced",
-                    random_state=42), True,
-         {"C": 1.0, "kernel": "rbf", "probability": True, "class_weight": "balanced"})
-    ]
-
-    results = []
-    for name, estimator, scale, params in candidates:
-        pipeline = build_pipeline(estimator, numeric, categorical, scale_numeric=scale)
-        with mlflow.start_run(run_name=name) as run:
-            mlflow.set_tag("model_family", name)
-            mlflow.log_param("dataset", "telco_churn.csv")
-            mlflow.log_param("test_size", 0.25)
-            mlflow.log_param("random_state", 42)
-            mlflow.log_params(params)
-
+    for run_name, (classifier, params) in models.items():
+        pipeline = make_pipeline(classifier)
+        with mlflow.start_run(run_name=run_name):
             pipeline.fit(X_train, y_train)
-            pred = pipeline.predict(X_test)
-            proba = pipeline.predict_proba(X_test)[:, 1]
+            predictions = pipeline.predict(X_test)
+            probabilities = pipeline.predict_proba(X_test)[:, 1]
 
             metrics = {
-                "accuracy": float(accuracy_score(y_test, pred)),
-                "precision": float(precision_score(y_test, pred, zero_division=0)),
-                "recall": float(recall_score(y_test, pred, zero_division=0)),
-                "f1": float(f1_score(y_test, pred, zero_division=0)),
-                "roc_auc": float(roc_auc_score(y_test, proba))
+                "accuracy": accuracy_score(y_test, predictions),
+                "f1": f1_score(y_test, predictions, zero_division=0),
+                "roc_auc": roc_auc_score(y_test, probabilities),
+                "precision": precision_score(y_test, predictions, zero_division=0),
+                "recall": recall_score(y_test, predictions, zero_division=0),
             }
+
+            mlflow.log_param("modelo", run_name)
+            mlflow.log_param("target", "vote_average >= 7.0")
+            mlflow.log_param("test_size", 0.2)
+            mlflow.log_param("random_state", 42)
+            mlflow.log_params(params)
             mlflow.log_metrics(metrics)
-            report = classification_report(y_test, pred, output_dict=True, zero_division=0)
-            report_path = REPORT_DIR / f"{name.lower()}_classification_report.json"
-            report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
-            mlflow.log_artifact(str(report_path), artifact_path="reports")
-            mlflow.sklearn.log_model(pipeline, artifact_path="model")
 
-            results.append({
-                "model": name, "run_id": run.info.run_id, **metrics
-            })
-            print(f"{name}: ROC-AUC={metrics['roc_auc']:.4f}, F1={metrics['f1']:.4f}")
+            signature = infer_signature(X_test, pipeline.predict(X_test))
+            input_example = X_train.head(3)
+            mlflow.sklearn.log_model(
+                sk_model=pipeline,
+                artifact_path="model",
+                signature=signature,
+                input_example=input_example,
+            )
 
-    results_df = pd.DataFrame(results).sort_values("roc_auc", ascending=False)
-    results_df.to_csv(REPORT_DIR / "comparison.csv", index=False)
-    best = results_df.iloc[0]
-    best_run_id = str(best["run_id"])
-    champion = mlflow.sklearn.load_model(f"runs:/{best_run_id}/model")
-    joblib.dump(champion, MODEL_DIR / "champion.joblib")
-    metadata = {
-        "champion_model": str(best["model"]),
-        "run_id": best_run_id,
-        "selection_metric": "roc_auc",
-        "selection_value": float(best["roc_auc"]),
-        "tracking_uri": str(TRACKING_DIR.resolve())
-    }
-    (MODEL_DIR / "champion_metadata.json").write_text(
-        json.dumps(metadata, indent=2), encoding="utf-8"
-    )
-    print("\nComparación guardada en reports/comparison.csv")
-    print(f"Champion: {metadata['champion_model']} (ROC-AUC={metadata['selection_value']:.4f})")
-    print("Modelo Champion guardado en models/champion.joblib")
-    print("Abre MLflow UI para explorar los experimentos.")
+            report = classification_report(
+                y_test, predictions, target_names=["No alta", "Alta"],
+                zero_division=0
+            )
+            confusion = confusion_matrix(y_test, predictions).tolist()
+            report_path = ROOT / "models" / f"{run_name}_evaluation.txt"
+            report_path.write_text(
+                "Classification report\n" + report +
+                "\nConfusion matrix\n" + json.dumps(confusion, indent=2),
+                encoding="utf-8"
+            )
+            mlflow.log_artifact(str(report_path), artifact_path="evaluation")
+
+            print(f"{run_name}: {metrics}")
+            print(f"Run ID: {mlflow.active_run().info.run_id}")
+
+    print("\nEntrenamiento finalizado. Revisa los tres runs en MLflow.")
+
 
 if __name__ == "__main__":
     main()
