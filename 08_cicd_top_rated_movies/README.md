@@ -2,6 +2,7 @@
 
 Este proyecto integra pruebas automatizadas con **Pytest**, construcción de imagen **Docker** y validación continua mediante **GitHub Actions** para la API de clasificación de películas **Top Rated Movies** (`vote_average >= 7.0`).
 
+Proyecto  Top_rated_movies con integración continua.
 ## Estructura del proyecto
 
 ```text
