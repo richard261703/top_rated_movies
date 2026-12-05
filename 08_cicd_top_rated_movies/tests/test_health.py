@@ -6,7 +6,7 @@ client = TestClient(app)
 
 def test_health_endpoint():
     response = client.get("/health")
-    assert response.status_code == 404
+    assert response.status_code == 200
     data = response.json()
     assert data["status"] == "ok"
     assert data["model_loaded"] == "champion.joblib"
