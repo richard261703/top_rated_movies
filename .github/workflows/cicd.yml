@@ -33,7 +33,7 @@ jobs:
 
       - name: Ejecutar pruebas unitarias con Pytest
         run: |
-          pytest -v
+          python -m pytest -v
 
       - name: Construir imagen Docker
         run: |
